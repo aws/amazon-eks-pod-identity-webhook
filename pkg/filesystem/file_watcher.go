@@ -207,6 +207,19 @@ func (f *FileWatcher) loadFile() error {
 	// Skip the handler if the content is unchanged since the last successful
 	// load, so periodic resyncs are cheap and do not spam logs. A missing file
 	// and an empty file hash the same; the handler treats them the same too.
+	//
+	// This is safe because the handler's state is derived only from content:
+	// re-running it on identical bytes cannot produce a different result, and
+	// lastHash is recorded only when the handler returns nil, so a failed load
+	// is retried. It would not be safe if a handler:
+	//   - depends on state other than content (other files, the clock, remote
+	//     calls), since re-running it on unchanged bytes could then differ;
+	//   - returns nil without applying the content, since the skip would stop
+	//     resyncs from re-applying it until the file changes;
+	//   - has its in-memory state (e.g. a cache built from the file) changed by
+	//     code other than the handler, since resyncs would no longer restore it.
+	//     Changes to the file itself are fine: new bytes produce a new hash.
+	// Such handlers should not rely on this skip.
 	hash := sha256.Sum256(content)
 	if f.lastHash != nil && *f.lastHash == hash {
 		klog.V(5).InfoS("File content unchanged, skipping reload", "path", f.path)
