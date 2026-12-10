@@ -230,6 +230,91 @@ func TestFileWatch_WatchRegisteredBeforeInitialLoad(t *testing.T) {
 	assert.True(t, watchedOnInitialLoad, "directory watch must be registered before the initial load")
 }
 
+// newTestWatcher starts a FileWatcher on filePath with a short resync interval.
+func newTestWatcher(t *testing.T, ctx context.Context, filePath string, handler FileContentHandler) *FileWatcher {
+	fileWatcher := NewFileWatcher("testing", filePath, handler)
+	fileWatcher.resyncInterval = 100 * time.Millisecond
+	assert.NoError(t, fileWatcher.Watch(ctx))
+	return fileWatcher
+}
+
+// TestFileWatch_ResyncRecoversMissedEvent simulates a dropped fsnotify event
+// by removing the directory watch, then verifies the periodic resync still
+// picks up the new file content.
+func TestFileWatch_ResyncRecoversMissedEvent(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	dirPath := t.TempDir()
+	filePath := filepath.Join(dirPath, "file")
+	writeFile(t, filePath, "old")
+
+	recorder := fileContentRecorder{}
+	fileWatcher := newTestWatcher(t, ctx, filePath, recorder.record)
+	assert.Eventually(t, func() bool { return recorder.getContent() == "old" }, defaultTimeout, 10*time.Millisecond)
+
+	assert.NoError(t, fileWatcher.watcher.Remove(dirPath))
+	writeFile(t, filePath, "new")
+
+	assert.Eventually(t, func() bool { return recorder.getContent() == "new" }, defaultTimeout, 10*time.Millisecond)
+}
+
+// TestFileWatch_RewatchAfterDirectoryRecreated verifies the directory watch is
+// re-established after the directory is removed and recreated.
+func TestFileWatch_RewatchAfterDirectoryRecreated(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	dirPath := filepath.Join(t.TempDir(), "watched")
+	assert.NoError(t, os.Mkdir(dirPath, 0755))
+	filePath := filepath.Join(dirPath, "file")
+	writeFile(t, filePath, "before")
+
+	recorder := fileContentRecorder{}
+	fileWatcher := newTestWatcher(t, ctx, filePath, recorder.record)
+	assert.Eventually(t, func() bool { return recorder.getContent() == "before" }, defaultTimeout, 10*time.Millisecond)
+
+	assert.NoError(t, os.RemoveAll(dirPath))
+	assert.Eventually(t, func() bool { return recorder.getContent() == "" }, defaultTimeout, 10*time.Millisecond)
+
+	assert.NoError(t, os.Mkdir(dirPath, 0755))
+	assert.Eventually(t, func() bool {
+		return len(fileWatcher.watcher.WatchList()) > 0
+	}, defaultTimeout, 10*time.Millisecond, "directory watch should be re-established")
+
+	writeFile(t, filePath, "after")
+	assert.Eventually(t, func() bool { return recorder.getContent() == "after" }, defaultTimeout, 10*time.Millisecond)
+}
+
+// TestFileWatch_ResyncSkipsUnchangedContent verifies periodic resyncs do not
+// invoke the handler when the file content has not changed.
+func TestFileWatch_ResyncSkipsUnchangedContent(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	filePath := filepath.Join(t.TempDir(), "file")
+	writeFile(t, filePath, "same")
+
+	var (
+		mu    sync.Mutex
+		calls int
+	)
+	handler := func(content []byte) error {
+		mu.Lock()
+		defer mu.Unlock()
+		calls++
+		return nil
+	}
+	newTestWatcher(t, ctx, filePath, handler)
+
+	// Wait for several resync intervals.
+	time.Sleep(time.Second)
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, 1, calls)
+}
+
 func writeFile(t *testing.T, filePath string, content string) {
 	err := os.WriteFile(filePath, []byte(content), 0666)
 	assert.NoError(t, err)
