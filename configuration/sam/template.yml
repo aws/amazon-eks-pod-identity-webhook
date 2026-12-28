@@ -27,6 +27,6 @@ Resources:
 
 Outputs:
   StackArn:
-    Description: Don't remove this output! Pipelines needs this to do its association. (And LPT. Remvoing will break things)
+    Description: Don't remove this output! Pipelines needs this to do its association. (And LPT. Removing will break things)
     Value: {Ref: 'AWS::StackId'}
 ...

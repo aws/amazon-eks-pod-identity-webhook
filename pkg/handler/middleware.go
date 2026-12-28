@@ -53,7 +53,7 @@ var (
 	webhookPodCount = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "pod_identity_webhook_pod_count",
-			Help: "Indicator to how many pods are using sts web identity or container credentials",
+			Help: "Indicator of how many pods are using sts web identity or container credentials",
 		}, []string{"method"},
 	)
 	missingSACounter = prometheus.NewCounterVec(

@@ -63,7 +63,7 @@ func readKey(filename string) ([]byte, error) {
 	case *rsa.PublicKey:
 		alg = jose.RS256
 	default:
-		return response, fmt.Errorf("invalid public key type %T, must be *rsa.PrivateKey", pubKey)
+		return response, fmt.Errorf("invalid public key type %T, must be *rsa.PublicKey", pubKey)
 	}
 
 	kid, err := keyIDFromPublicKey(pubKey)
