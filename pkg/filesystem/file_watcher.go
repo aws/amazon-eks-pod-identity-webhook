@@ -35,7 +35,7 @@ const (
 	workqueueMaxDelay  = 5 * time.Minute
 )
 
-// FileWatcher watches a single file and trigger the given handler function
+// FileWatcher watches a single file and triggers the given handler function
 type FileWatcher struct {
 	path    string
 	handler FileContentHandler
@@ -47,7 +47,7 @@ type FileWatcher struct {
 	// will be added to the queue to denote the file should be reloaded.
 	// Additional events will be deduped until the item is removed with Done().
 	// If there is an error reloading the file, we enqueue rate limited (with a
-	// max wait of 10 seconds).  The workqueue was chosen because it allows us
+	// max wait of 5 minutes).  The workqueue was chosen because it allows us
 	// to deduplicate reloads and retry with rate limit on failure.  This
 	// pattern is borrowed from
 	// https://github.com/kubernetes/kubernetes/blob/3d67e162a03d0d724dc5a15a0617c5e8572c7b4a/staging/src/k8s.io/apiserver/pkg/server/dynamiccertificates/dynamic_serving_content.go
