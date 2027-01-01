@@ -346,6 +346,19 @@ func TestNonRegionalSTS(t *testing.T) {
 	}
 }
 
+func TestPopulateCacheFromCMClampsTokenExpiration(t *testing.T) {
+	c := &serviceAccountCache{cmCache: map[string]*Entry{}, defaultTokenExpiration: 3600}
+	cm := &v1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "pod-identity-webhook"}, Data: map[string]string{"config": `{\"default/negative\":{\"TokenExpiration\":-1},\"default/huge\":{\"TokenExpiration\":999999},\"default/unset\":{\"TokenExpiration\":0},\"default/valid\":{\"TokenExpiration\":7200}}`}}
+	if err := c.populateCacheFromCM(nil, cm); err != nil {
+		t.Fatalf("populateCacheFromCM() error = %v", err)
+	}
+	for name, want := range map[string]int64{"negative": pkg.MinTokenExpiration, "huge": pkg.MaxTokenExpiration, "unset": 3600, "valid": 7200} {
+		if got := c.getCM(name, "default").TokenExpiration; got != want {
+			t.Errorf("%s TokenExpiration = %d, want %d", name, got, want)
+		}
+	}
+}
+
 func TestPopulateCacheFromCM(t *testing.T) {
 	cm := &v1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
