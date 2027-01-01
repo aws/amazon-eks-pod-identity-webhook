@@ -91,6 +91,14 @@ func TestValidateTLSCipherSuites(t *testing.T) {
 	}
 }
 
+func TestValidateMinTokenExpirationBoundaries(t *testing.T) {
+	for _, tc := range []struct{ input, want int64 }{{-1, MinTokenExpiration}, {0, MinTokenExpiration}, {MinTokenExpiration - 1, MinTokenExpiration}, {MinTokenExpiration, MinTokenExpiration}, {3600, 3600}, {MaxTokenExpiration, MaxTokenExpiration}, {MaxTokenExpiration + 1, MaxTokenExpiration}, {999999, MaxTokenExpiration}} {
+		if got := ValidateMinTokenExpiration(tc.input); got != tc.want {
+			t.Errorf("ValidateMinTokenExpiration(%d) = %d, want %d", tc.input, got, tc.want)
+		}
+	}
+}
+
 func TestValidateTLSMinVersion(t *testing.T) {
 	tests := []struct {
 		name        string
