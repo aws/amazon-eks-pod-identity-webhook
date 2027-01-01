@@ -303,7 +303,7 @@ func New(defaultAudience,
 		annotationPrefix:       prefix,
 		defaultRegionalSTS:     defaultRegionalSTS,
 		composeRoleArn:         composeRoleArn,
-		defaultTokenExpiration: defaultTokenExpiration,
+		defaultTokenExpiration: pkg.ValidateMinTokenExpiration(defaultTokenExpiration),
 		hasSynced:              hasSynced,
 		webhookUsage:           webhookUsage,
 		notifications:          newNotifications(saFetchRequests),
@@ -420,6 +420,7 @@ func (c *serviceAccountCache) populateCacheFromCM(oldCM, newCM *v1.ConfigMap) er
 		if entry.TokenExpiration == 0 {
 			entry.TokenExpiration = c.defaultTokenExpiration
 		}
+		entry.TokenExpiration = pkg.ValidateMinTokenExpiration(entry.TokenExpiration)
 		c.setCM(parts[1], parts[0], entry)
 	}
 
