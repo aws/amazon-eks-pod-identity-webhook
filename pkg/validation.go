@@ -69,5 +69,8 @@ func ValidateMinTokenExpiration(expiration int64) (int64) {
 	if expiration < MinTokenExpiration {
 		return MinTokenExpiration
 	}
+	if expiration > MaxTokenExpiration {
+		return MaxTokenExpiration
+	}
 	return expiration
 }
